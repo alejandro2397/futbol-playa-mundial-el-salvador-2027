@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const noop=()=>{};const ctx=new Proxy({createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop,set:(o,k,v)=>(o[k]=v,true)});const nodes=new Map();function node(){return {classList:{add:noop,remove:noop},style:{},getContext:()=>ctx,setPointerCapture:noop,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};}const document={getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)},createElement:node,querySelectorAll:()=>[],addEventListener:noop};const sandbox={document,window:{addEventListener:noop},requestAnimationFrame:noop,console,assert};vm.createContext(sandbox);let js=fs.readFileSync('app/src/main/assets/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];vm.runInContext(js,sandbox);vm.runInContext(`
+const noop=()=>{};const ctx=new Proxy({createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop,set:(o,k,v)=>(o[k]=v,true)});const nodes=new Map();function node(){return {classList:{add:noop,remove:noop},style:{},getContext:type=>type==='2d'?ctx:null,setPointerCapture:noop,getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};}const document={getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)},createElement:node,querySelectorAll:()=>[],addEventListener:noop};const sandbox={document,window:{addEventListener:noop},requestAnimationFrame:noop,console,assert};vm.createContext(sandbox);let js=fs.readFileSync('app/src/main/assets/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];vm.runInContext(js,sandbox);vm.runInContext(`
 assert.equal(teams.length,16);assert.equal(teams.filter(t=>t.qualified).length,7);
 for(const team of teams){home=team;setupCup();assert.equal(new Set(tournament.groups.flat().map(x=>x.t.id)).size,16);assert.equal(tournament.groups.length,4);for(let i=0;i<3;i++){let rival=tournament.opponents[i];advanceCup({ga:5,gb:0,win:home.id,kind:'normal'});}assert.equal(tournament.stage,'quarter');assert(tournament.groups.every(g=>g.every(r=>r.j===3)));assert.equal(tournament.groups[0][0].p,9);for(let i=0;i<3;i++){assert(tournament.bracket.some(pair=>pair.includes(home)));assert(tournament.bracket.every(pair=>pair.length===2&&pair.every(Boolean)));advanceCup({ga:5,gb:0,win:home.id,kind:'normal'});} }
 mode='quick';home=teams[0];start(home,teams[1],'TEST');assert.equal(match.players.length,10);match.stoppage=0;act('pass');assert.equal(match.ball.owner,null);for(let i=0;i<600;i++)update(1/60);assert(Number.isFinite(match.ball.x));draw();match.ga=0;match.gb=0;match.period=3;periodEnd();assert.equal(match.extra,true);periodEnd();assert.equal(state,'pen');for(let i=0;i<40&&state==='pen';i++)pen(i%3);assert.equal(state,'result');console.log('OK: 16 equipos, grupos, eliminatorias, física, prórroga y tanda');`,sandbox);
@@ -36,3 +36,163 @@ function tick(ticks){for(let i=0;i<ticks;i++){clock+=1/60;update(1/60);}}
 }
 console.log('OK: pase orientado, control analógico, tiro con carga, chilena y recuperación');
 `,sandbox);
+
+const test = require('node:test');
+const {strict: strictAssert} = require('node:assert');
+const save = new Map();
+function scenario(name, code) {
+  test(name, () => {
+    save.clear();
+    const localStorage = {
+      getItem: key => save.get(key) || null,
+      setItem: (key, value) => save.set(key, value)
+    };
+    const env = {document, requestAnimationFrame:noop, console, assert:strictAssert,
+                 window:{addEventListener:noop, localStorage}};
+    vm.createContext(env);
+    vm.runInContext(js,env);
+    vm.runInContext(`
+      let seedTest=12345;
+      Math.random=()=>((seedTest=seedTest*16807%2147483647)/2147483647);
+      function kickoff(){
+        mode='quick';duration=60;start(teams[0],teams[1],'TEST');
+        match.stoppage=0;
+        return {p:match.players[3],b:match.ball,g:match.players[5]};
+      }
+      function ticks(n){for(let i=0;i<n;i++){clock+=1/60;update(1/60)}}
+      ${code}
+    `,env);
+  });
+}
+
+scenario('El reloj consume los mismos 10 s a distintas velocidades de renderizado', `
+  draw=()=>{};
+  for(const fps of [10,15,20,30,60,120]){
+    kickoff();frame(0);
+    for(let i=1;i<=10*fps;i++)frame(i*1000/fps);
+    assert(Math.abs(clock-10)<.0001);
+  }
+`);
+
+scenario('Un remate frontal cercano no atraviesa al portero y un remate colocado sí entra', `
+  for(const aim of [0,1]){
+    const {p,b,g}=kickoff();
+    p.x=R-70;p.y=CY;Object.assign(b,{x:R-60,y:CY,owner:p});
+    g.x=R-17;g.y=CY;joy.y=aim;
+    act('shot',1);ticks(12);
+    if(!aim)assert.equal(b.owner,g);
+    assert.equal(match.ga,aim);
+  }
+`);
+
+scenario('Pausar conserva la chilena y detiene la simulación y el dibujo', `
+  const {p}=kickoff();
+  act('lift');act('acro');let paints=0;draw=()=>paints++;
+  pauseGame();frame(0);frame(2000);assert.equal(clock,0);assert.equal(paints,1);
+  resume();frame(2100);frame(2450);assert.equal(p.anim.kind,'acro');
+`);
+
+scenario('El cansancio y las amonestaciones se conservan al recolocar jugadores', `
+  const {p}=kickoff();p.energy=7;p.card=1;goal(0);
+  const next=match.players[p.i];
+  assert.equal(next.energy,7);assert.equal(next.card,1);
+  pauseGame();substitute(p.i);assert(!paused);assert.equal(next.energy,100);
+  assert.equal(next.card,0);assert(match.bench.some(q=>q.card===1&&q.energy===7));
+`);
+
+scenario('Córner, saque de meta y pérdida de un saque de banda a los cuatro segundos', `
+  const {b}=kickoff();
+  Object.assign(b,{x:R-1,y:CY+95,vx:245,last:1,owner:null});
+  ticks(1);assert.equal(match.restart.type,'CÓRNER');
+  assert(b.x>R-5&&b.y>B-5);assert.equal(b.owner.side,0);
+  restartOut(1,R,B-55);assert.equal(match.restart.type,'SAQUE DE META');
+  assert.equal(b.owner.i,0);assert.equal(b.owner.side,1);
+  restartOut(0,CX,T);match.stoppage=0;const time=match.time;
+  ticks(242);assert.equal(b.owner.side,1);assert.equal(match.time,time);
+`);
+
+scenario('Doble amarilla y fin anticipado de la inferioridad numérica con gol del rival', `
+  const {p}=kickoff();let opponent=match.players[8];foul(p,opponent,true);assert.equal(p.card,1);
+  foul(p,opponent,true);assert.equal(p.off,10);
+  assert.notEqual(closest(0,p),p);assert.notEqual(active,p.i);
+  goal(0);assert.equal(reduced(0).length,1);
+  goal(1);assert.equal(reduced(0).length,0);
+`);
+
+scenario('El segundo período cambia de sacador y la prórroga alterna con el tercero', `
+  kickoff();assert.equal(match.ball.owner.side,0);
+  periodEnd();assert.equal(match.ball.owner.side,1);
+  periodEnd();const side=match.ball.owner.side;
+  periodEnd();assert.equal(match.ball.owner.side,1-side);assert.equal(match.time,15);
+`);
+
+scenario('El sorteo varía y conserva a los 16 equipos', `
+  let seen=new Set();
+  for(let i=0;i<10;i++){
+    setupCup();const ids=tournament.groups.flat().map(r=>r.t.id);
+    seen.add(ids.join('-'));assert.equal(new Set(ids).size,16);
+  }
+  assert(seen.size>1);
+`);
+
+scenario('Recuperación durante el partido y resultado registrado exactamente una vez', `
+  beginNewCup();nextCup();match.ga=3;match.gb=1;match.time=22.5;
+  pauseGame();menu();continueCup();
+  assert(paused);assert.equal(match.time,22.5);assert.equal(match.ball.owner,match.players[3]);
+  resume();finish(home.id,'normal');finish(home.id,'normal');
+  assert.equal(tournament.round,1);menu();continueCup();
+  assert.equal(tournament.round,1);assert.equal(tournament.groups[0][0].p,3);
+  assert.equal(tournament.groups[0][0].t,home);
+`);
+
+scenario('Tanda guardada, avance por eliminatorias y fin del Mundial', `
+  beginNewCup();nextCup();penalties();pen(0);menu();continueCup();
+  assert.equal(state,'pen');assert.equal(match.pen.n,1);
+  finish(home.id,'pen');assert.equal(tournament.groups[0][0].p,1);
+  for(let n=0;n<2;n++){nextCup();match.ga=6;finish(home.id,'normal');afterMatch();}
+  assert.equal(tournament.stage,'quarter');
+  for(const stage of ['quarter','semi','final']){
+    menu();continueCup();assert.equal(tournament.stage,stage);
+    nextCup();match.ga=3;finish(home.id,'normal');afterMatch();
+  }
+  assert.equal(state,'complete');assert(loadCup().outcome.win);
+`);
+
+scenario('Se puede jugar sin espacio de almacenamiento', `
+  window.localStorage.setItem=()=>{throw new Error('sin espacio')};
+  beginNewCup();nextCup();assert.equal(state,'play');assert(!savingOK);
+  pauseGame();resume();assert(!paused);
+`);
+
+scenario('Cambiar de selección y jugar un amistoso no altera el Mundial', `
+  beginNewCup();nextCup();match.ga=2;pauseGame();menu();
+  home=teams[2];away=teams[6];begin('quick');pauseGame();menu();
+  continueCup();assert.equal(home,teams[0]);assert.equal(match.ga,2);assert(paused);
+`);
+
+scenario('Eliminación en cuartos y protección ante resultados repetidos', `
+  beginNewCup();
+  for(let i=0;i<3;i++){nextCup();match.ga=3;finish(home.id,'normal');afterMatch();}
+  nextCup();match.gb=2;finish(match.b.id,'normal');backGame();
+  assert.equal(state,'complete');assert.equal(loadCup().outcome.win,false);
+`);
+
+scenario('La inferioridad acaba al cumplir dos minutos equivalentes sin gol', `
+  const {p}=kickoff();p.card=1;foul(p,match.players[8],true);
+  advanceTimers(match,9.99);assert(p.off>0);advanceTimers(match,.02);
+  assert(!p.off);assert.equal(p.card,0);
+  assert.equal(new Set(match.players.slice(0,5).concat(match.bench).map(q=>q.number)).size,8);
+`);
+
+scenario('Al recuperar un pase en vuelo el receptor sigue siendo un jugador del partido', `
+  beginNewCup();nextCup();match.stoppage=0;act('pass');
+  const receiver=match.ball.receiver.i;
+  pauseGame();menu();continueCup();
+  assert.equal(match.ball.owner,null);assert.equal(match.ball.receiver,match.players[receiver]);
+  resume();ticks(30);assert(Number.isFinite(match.ball.x));
+`);
+
+scenario('Las selecciones de uniforme parecido se distinguen en la cancha', `
+  start(teams[0],teams[6],'AZULES');assert.notEqual(awayKit(match),teams[6].color);
+  start(teams[0],teams[1],'CLÁSICO');assert.equal(awayKit(match),teams[1].color);
+`);
