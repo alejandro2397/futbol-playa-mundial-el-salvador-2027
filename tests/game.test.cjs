@@ -277,3 +277,103 @@ scenario('El pie intercepta también el balón que está a menos de un paso', `
   act('slide');ticks(1);
   assert.equal(b.owner,p);assert(!match.restart);
 `);
+
+// Exercise the actual ball flight and the receiver, including a held joystick.
+const openPlay=`
+  function lane(d=150){
+    const {p,b}=kickoff(),r=match.players[4];
+    Object.assign(p,{x:270,y:CY});Object.assign(b,{x:280,y:CY});
+    Object.assign(r,{x:p.x+d,y:CY,vx:0,vy:68});
+    for(const q of match.players)if(q!==p&&q!==r&&q.i)
+      Object.assign(q,{x:q.side?R-60:L+60,y:T+20*q.i});
+    return {p,b,r};
+  }
+`;
+
+scenario('Pases rasos y centros al pie sin soltar el joystick, incluso al correr',openPlay+`
+  for(const high of [false,true])for(const distance of [32,72,160,260,305]){
+    for(const run of [false,true]){
+      const {p,b,r}=lane(distance);
+      joy.x=1;sprint=run;passTo(p,r,high);
+      let peak=0;
+      for(let i=0;i<90&&!b.owner&&!match.restart;i++){ticks(1);peak=Math.max(peak,b.z);}
+      assert.equal(b.owner,r);assert.equal(active,r.i);assert(!b.flight);
+      if(high)assert(peak>22);
+    }
+  }
+`);
+
+scenario('Un rival puede interceptar el pase y anular la orden de remate',openPlay+`
+  const {p,b,r}=lane(175),q=match.players[8];
+  Object.assign(q,{x:p.x+89,y:CY+6});passTo(p,r);
+  toggleShot(true);ticks(4);toggleShot(false);assert.equal(pending.action,'shot');
+  for(let i=0;i<40&&!b.owner;i++)ticks(1);
+  assert.equal(b.owner,q);assert(!pending);assert(!r.anim);
+`);
+
+scenario('Tiro y devolución de primera, sin tener que repetir la pulsación',openPlay+`
+  for(const action of ['shot','pass']){
+    const {p,b,r}=lane();passTo(p,r);ticks(4);
+    joy.y=-1;act(action);assert.equal(pending.action,action);joy.y=0;
+    for(let i=0;i<40&&!r.anim;i++)ticks(1);
+    assert(!pending);assert.equal(r.anim.kind,'kick');assert(!b.owner);
+    if(action==='shot'){assert(b.vx>300&&b.vy<0);assert(!b.receiver);}
+    else assert(b.receiver&&b.receiver!==r);
+  }
+`);
+
+scenario('Se puede pedir la chilena mientras llega un centro',openPlay+`
+  const {p,b,r}=lane(170);passTo(p,r,true);ticks(3);act('acro');
+  assert.equal(pending.action,'acro');
+  for(let i=0;i<70&&!r.anim;i++)ticks(1);
+  assert.equal(r.anim.kind,'acro');assert(b.vx>400);assert(!pending);
+`);
+
+scenario('Presionar acerca al defensor, recupera de pie y soltar no dispara',`
+  const {p,b}=kickoff(),r=match.players[8];
+  Object.assign(r,{x:p.x+77,y:p.y,cd:2});
+  Object.assign(b,{owner:r,last:1,x:r.x-12,y:r.y});
+  toggleShot(true);ticks(6);assert(pressing&&p.vx>0);
+  ticks(20);toggleShot(false);assert.equal(b.owner,p);assert(!pressing);assert(!shotHold);
+`);
+
+scenario('Cambio recorre todos los defensores disponibles y Cerca vuelve al más próximo',`
+  const {p,b}=kickoff();b.owner=match.players[8];
+  match.players[1].off=5;
+  let selected=new Set();
+  for(let i=0;i<3;i++){act('switch');selected.add(active);}
+  assert.equal(selected.size,3);assert(!selected.has(1));assert(!selected.has(0));
+  act('pass');assert.equal(active,p.i);
+`);
+
+scenario('Soltar el joystick un fotograma antes que Tiro mantiene la puntería',`
+  const {b}=kickoff();joy.y=-1;toggleShot(true);ticks(10);
+  joy.y=0;ticks(1);toggleShot(false);assert(b.vx>300&&b.vy<0);
+`);
+
+scenario('La pausa cancela la orden anticipada y guarda la trayectoria del pase',`
+  beginNewCup();nextCup();match.stoppage=0;act('pass');ticks(3);
+  const {x,y,until}=match.ball.flight;act('shot');assert(pending);pauseGame();
+  assert(!pending);menu();continueCup();assert(paused);
+  assert.equal(match.ball.flight.x,x);assert.equal(match.ball.flight.y,y);
+  assert.equal(match.ball.flight.until,until);resume();ticks(3);assert(!pending);
+`);
+
+scenario('El gol se ve en la portería sin consumir tiempo antes del saque de centro',`
+  const {b}=kickoff();const time=match.time;goal(1);ticks(18);
+  assert.equal(match.gb,1);assert.equal(match.goalSide,1);assert(b.x<L);
+  assert(!b.owner);assert.equal(match.time,time);
+  ticks(38);assert.equal(match.goalSide,null);assert.equal(b.x,CX);assert.equal(b.owner.side,0);
+  act('pass');assert(pending);ticks(46);assert(!pending);assert(b.receiver);assert.equal(match.gb,1);
+`);
+
+scenario('El nivel y las ayudas se guardan y la dificultad modifica la reacción del rival',`
+  level=2;guides=false;savePreferences();level=1;guides=true;loadPreferences();
+  assert.equal(level,2);assert(!guides);
+  function advance(setting){
+    level=setting;
+    const {p,b}=kickoff(),r=match.players[8];Object.assign(r,{x:p.x+180,y:p.y,cd:1});
+    b.owner=r;const x=r.x;ticks(12);return x-r.x;
+  }
+  assert(advance(0)<advance(1));assert(advance(1)<advance(2));
+`);
