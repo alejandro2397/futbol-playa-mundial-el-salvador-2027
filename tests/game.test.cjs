@@ -47,8 +47,9 @@ function scenario(name, code) {
       getItem: key => save.get(key) || null,
       setItem: (key, value) => save.set(key, value)
     };
-    const env = {document, requestAnimationFrame:noop, console, assert:strictAssert,
-                 window:{addEventListener:noop, localStorage}};
+    const events={};
+    const env = {document, requestAnimationFrame:noop, console, assert:strictAssert,events,
+                 window:{addEventListener:(name,callback)=>events[name]=callback,localStorage}};
     vm.createContext(env);
     vm.runInContext(js,env);
     vm.runInContext(`
@@ -376,4 +377,100 @@ scenario('El nivel y las ayudas se guardan y la dificultad modifica la reacción
     b.owner=r;const x=r.x;ticks(12);return x-r.x;
   }
   assert(advance(0)<advance(1));assert(advance(1)<advance(2));
+`);
+
+scenario('La barrida conserva el impulso, frena y permite preparar el pase al levantarse', `
+  const {p,b}=kickoff(),q=match.players[8];
+  Object.assign(q,{x:p.x+58,y:p.y,vx:-80,vy:0,cd:2});
+  Object.assign(b,{owner:q,x:q.x-12,y:q.y,last:1});
+  act('slide');
+  for(let i=0;i<14&&!p.slide.hit;i++)ticks(1);
+  assert(p.slide.hit);assert.equal(b.owner,p);assert(q.impact);
+  const touchX=p.x,speed=p.vx;
+  ticks(3);
+  assert(p.x>touchX&&p.x-touchX<7);assert(p.vx>=0&&p.vx<speed);
+  assert(balance(q)>0);assert(dist(p,q)>13);
+  while(clock<.44)ticks(1);
+  act('pass');assert.equal(pending.action,'pass');
+  ticks(12);
+  assert(!p.slide);assert(!pending);assert(!b.owner);assert(b.receiver);
+`);
+
+scenario('El choque de hombros conserva el movimiento lateral y separa al grupo', `
+  const {p}=kickoff(),q=match.players[8];
+  Object.assign(p,{x:CX,y:CY,vx:110,vy:44});
+  Object.assign(q,{x:CX+12,y:CY,vx:-85,vy:44});
+  contacts(match,1/60);
+  assert(dist(p,q)>14);assert(Math.abs(p.vx-q.vx)<.001);
+  assert.equal(p.vy,44);assert.equal(q.vy,44);
+  assert(p.impact&&q.impact);assert(p.impact.x*q.impact.x<0);
+  clock+=.12;assert(balance(q)>0);clock+=.35;assert.equal(balance(q),0);
+  q.x=p.x;q.y=p.y;contacts(match,1/60);
+  assert(dist(p,q)>14);assert(Number.isFinite(p.x+q.y));
+`);
+
+scenario('Una entrada tardía muestra la caída antes de recolocar y no gasta tiempo de saque', `
+  const {p,b}=kickoff(),r=match.players[8],x=p.x;
+  Object.assign(r,{x:x+14,y:p.y,vx:85,vy:0});
+  Object.assign(b,{owner:r,x:r.x+11,y:p.y,last:1});
+  act('slide');ticks(1);
+  assert.equal(match.restart.type,'LIBRE');assert(!p.slide);assert(p.spill);const time=match.time;
+  assert(Math.abs(p.x-x)<6);assert(r.impact.trip);
+  ticks(10);assert(slidePose(p)>.8);assert(balance(r)>.6);
+  assert.equal(match.restart.left,4);assert.equal(match.time,time);
+  ticks(50);assert.equal(slidePose(p),0);assert.equal(match.restart.left,4);
+  assert(!match.restart.setup);assert(dist(p,r)>60);assert.equal(b.owner,r);
+  ticks(1);assert(match.restart.left<4);
+`);
+
+scenario('No se roba de pie a través del cuerpo si el balón está protegido', `
+  const {p,b}=kickoff(),q=match.players[8];
+  Object.assign(q,{x:p.x+15,y:p.y});
+  Object.assign(b,{owner:q,x:q.x+12,y:p.y,last:1});
+  act('shot');assert.equal(b.owner,q);
+  b.x=q.x-10;act('shot');assert.equal(b.owner,p);assert(q.impact);
+  toggleShot(true);toggleShot(false);assert.equal(pending.action,'shot');ticks(8);
+  assert.equal(b.owner,null);assert(b.vx>200);
+`);
+
+scenario('Cada dedo es dueño de su botón y cancelar un tiro no dispara', `
+  const {p,b}=kickoff();
+  pressAction('sprint',22);pressAction('shot',23);
+  assert(!pressAction('shot',24));releaseInput(24,false);
+  assert(sprint&&shotHold);
+  releaseInput(23,true);assert(!shotHold&&sprint);assert.equal(b.owner,p);
+  releaseInput(22,false);assert(!sprint);assert.equal(held.size,0);
+  pressAction('shot',25);pressAction('sprint',26);suspendGame();
+  assert(paused);assert(!sprint&&!shotHold&&!pressing);assert.equal(held.size,0);
+  resume();releaseInput(25,false);assert.equal(b.owner,p);
+`);
+
+scenario('Un toque y el joystick invertido se conservan al volver al juego', `
+  const {b}=kickoff();
+  Object.assign(controlPrefs,{large:true,right:true,tap:true});savePreferences();
+  Object.assign(controlPrefs,{large:false,right:false,tap:false});loadPreferences();
+  assert(controlPrefs.large&&controlPrefs.right&&controlPrefs.tap);
+  function tap(action){pressAction(action,1);releaseInput(1,false);}
+  tap('sprint');assert(sprint);tap('sprint');assert(!sprint);
+  b.owner=match.players[8];tap('shot');assert(pressing);tap('shot');assert(!pressing);
+  b.owner=match.players[3];tap('shot');assert(b.vx>400);
+`);
+
+scenario('Un segundo dedo no cambia el joystick y perder la captura libera el control correcto', `
+  kickoff();
+  function finger(id,x){return {pointerId:id,clientX:x,clientY:50,button:0,preventDefault(){}};}
+  stick.onpointerdown(finger(10,89));assert(joy.x>.7);
+  stick.onpointerdown(finger(11,15));assert(joy.x>.7);
+  events.pointerup(finger(11,15));assert(joy.x>.7);
+  events.pointermove(finger(10,10));assert(joy.x<-.7);
+  stick.onlostpointercapture(finger(10,10));assert.equal(joy.x,0);
+  assert(!held.has('stick'));
+`);
+
+scenario('El teclado no se queda pulsado al cambiar de ventana', `
+  kickoff();
+  for(const key of ['d','Shift','z'])events.keydown({key,preventDefault(){}});
+  assert(sprint&&shotHold&&movementInput().x>.9);
+  events.blur();assert(paused);assert(!shotHold&&!sprint);assert.equal(movementInput().len,0);
+  resume();events.keyup({key:'z'});assert.equal(match.ball.owner,match.players[3]);
 `);

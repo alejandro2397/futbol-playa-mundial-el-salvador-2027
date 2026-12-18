@@ -1,10 +1,18 @@
 # Fútbol Playa Mundial El Salvador 2027
 
-Versión 0.4.0 para Android 7 o posterior. Juego arcade independiente, sin afiliación oficial. Se juega en horizontal, sin conexión y sin permisos de red. El campo y los jugadores se generan en el dispositivo mediante WebGL. Si WebGL no está disponible, se usa la vista 2.5D en Canvas.
+Versión 0.5.0 para Android 7 o posterior. Juego arcade independiente, sin afiliación oficial. Se juega en horizontal, sin conexión y sin permisos de red. El campo y los jugadores se generan en el dispositivo mediante WebGL. Si WebGL no está disponible, se usa la vista 2.5D en Canvas.
 
 ## Empezar
 
 Elige dos selecciones y pulsa **Partido rápido** o **Mundial 16**. En Ajustes puedes elegir gráficos, cámara, ayudas visuales, nivel del rival y períodos de 45 segundos, 1, 2 o 12 minutos. Si el teléfono se calienta, cambia a **Ligero 2.5D**. También puedes cambiar la vista desde Pausa.
+
+### Controles y accesibilidad
+
+Abre **Controles** desde el menú principal o desde **Pausa**. Los cambios se guardan en el dispositivo.
+
+- Elige **Grande** para ampliar el joystick y los botones. Puedes colocar el joystick a la izquierda o a la derecha. También puedes iniciar el movimiento arrastrando en la zona libre del lado del joystick.
+- Activa **Un toque** para correr o presionar sin mantener el dedo en pantalla. Vuelve a tocar para parar. Un toque en Tiro da potencia media y mantenerlo permite cargar más. El modo inicial es **Mantener**.
+- Puedes usar las teclas de la tabla o seleccionar un botón con Tab y activarlo con Enter o la barra espaciadora. Al pausar o salir de la aplicación se sueltan los controles.
 
 | Acción | Pantalla | Teclado |
 | --- | --- | --- |
@@ -26,7 +34,7 @@ Elige dos selecciones y pulsa **Partido rápido** o **Mundial 16**. En Ajustes p
 - **Defensa.** Cuando el rival tiene la pelota, Pase cambia a Cerca y Tiro a Robar. Mantén Robar para presionar. Cambio recorre los jugadores de campo disponibles. Al recuperarla, suelta Robar y vuelve a pulsar para tirar.
 - **Dificultad.** El nivel inicial es Normal. Relajado reduce la presión, la precisión y la velocidad de reacción del rival. Experto las aumenta. La elección se guarda en este dispositivo y se aplica también al Mundial.
 
-**Barrida** aparece al defender encima de Robar y Correr. Cuando atacas cerca de la portería se oculta para dejar libre la vista del arco. Apunta con el joystick o suéltalo para ir hacia el balón. Al pulsar se fija la dirección. Si tocas primero el balón a ras de arena, lo recuperas. Si alcanzas antes al rival, el árbitro cobra falta. Una entrada por detrás o lejos del balón puede costarte una amarilla. La acción consume 18 de energía y tarda 1,65 segundos en recargarse. El botón se pone verde al estar disponible. No se puede usar si tu equipo tiene el balón, si lo retiene el portero rival ni durante un saque.
+**Barrida** aparece al defender encima de Robar y Correr. Cuando atacas cerca de la portería se oculta para dejar libre la vista del arco. Apunta con el joystick o suéltalo para ir hacia el balón. Al pulsar se fija la dirección. Si tocas primero el balón a ras de arena, lo recuperas. Al levantarte de una barrida limpia puedes pulsar Pase, Tiro o Elevar un instante antes de recuperar el equilibrio. Si alcanzas antes al rival, el árbitro cobra falta. Una entrada por detrás o lejos del balón puede costarte una amarilla. La acción consume 18 de energía y tarda 1,65 segundos en recargarse. El botón se pone verde al estar disponible. No se puede usar si tu equipo tiene el balón, si lo retiene el portero rival ni durante un saque.
 
 En **Pausa → Sustituciones**, elige un jugador de campo. Entra el suplente con más energía. Los amonestados conservan su tarjeta al salir y volver. Los dorsales, tonos de piel y peinados se mantienen con cada jugador en ambas vistas. Los uniformes de colores similares se distinguen en la cancha mediante un color alternativo.
 
@@ -61,4 +69,4 @@ gradle assembleDebug lintDebug
 
 El APK está en `app/build/outputs/apk/debug/app-debug.apk`. El flujo **Compilar APK Android** de GitHub Actions genera el artefacto **Futbol-Playa-2027-APK**. El APK de pruebas usa `com.alejandro.futbolplaya.pruebas` y la variante de producción conserva `com.alejandro.futbolplaya`. Para actualizar una instalación de pruebas hay que conservar la misma firma.
 
-Para comprobar la experiencia móvil, prueba en horizontal a 568 × 320 o menos, mueve el joystick mientras corres y cargas el tiro, comprueba la recepción sin soltar el joystick, combina el joystick con Barrida, prepara un tiro de primera y pausa durante una barrida o una chilena y vuelve al Mundial después de cerrar la aplicación. Comprueba en el teléfono la respuesta del botón Atrás, la suspensión y el rendimiento de ambas vistas.
+Para comprobar la experiencia móvil, prueba en horizontal a 568 × 320 o menos, mueve el joystick mientras corres y cargas el tiro, comprueba la recepción sin soltar el joystick, combina el joystick con Barrida, prepara un tiro de primera y pausa durante una barrida o una chilena. Cambia de lado el joystick, prueba Un toque y vuelve al Mundial después de cerrar la aplicación. Comprueba en el teléfono la respuesta del botón Atrás, la suspensión y el rendimiento de ambas vistas.

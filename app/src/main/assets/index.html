@@ -126,11 +126,62 @@ button:focus-visible,select:focus-visible{outline:3px solid #7dfdec}
  .matchOptions label{font-size:11px;gap:2px}
  .matchOptions button,.matchOptions select{min-height:34px;padding:6px 4px}
 }
+/* Keep all action targets separate from the direction pad, including in landscape. */
+#controls{-webkit-tap-highlight-color:transparent;--key-w:clamp(55px,12vh,82px);--key-h:clamp(48px,10.7vh,70px);--gap:6px;--base:clamp(86px,22vh,142px)}
+#controls.large{--key-w:clamp(63px,14.2vh,97px);--key-h:clamp(54px,12.8vh,84px);--base:clamp(100px,27vh,170px);--gap:7px}
+#actions{gap:var(--gap);right:2.5%;bottom:4%;pointer-events:none}
+#actions button,#actions #slide{height:var(--key-h);pointer-events:auto;touch-action:none;transition:opacity .08s}
+#actions button{width:var(--key-w);min-height:48px;font-size:clamp(10px,2.3vh,14px);font-weight:800;letter-spacing:0}
+#controls.large #actions button{font-size:clamp(11px,2.6vh,16px)}
+#actions #slide{width:calc(2 * var(--key-w) + var(--gap));bottom:calc(100% + var(--gap))}
+#stick{height:var(--base);width:var(--base);bottom:7%;left:3.8%;z-index:1}
+#pad{position:absolute;left:0;bottom:0;width:38%;height:73%;pointer-events:auto;touch-action:none}
+#controls.right #stick{right:3.8%;left:auto}
+#controls.right #pad{left:auto;right:0}
+#controls.right #actions{right:auto;left:2.5%}
+#controls.right #slide{left:0;right:auto}
+#controls .touching,#controls button:focus-visible{outline:3px solid #ffe58a;outline-offset:1px;opacity:1}
+#controls #actions button.touching{transform:scale(.96);filter:brightness(1.2)}
+#actions #run.held,#actions.defense #shoot.held{background:#006d64;border-color:#8fffe5}
+#controls.goalMoment #pad{display:none}
+#controls #pause{min-width:48px;min-height:48px}
+#actions #slide.waiting{color:#f3f6fa}
+#actions.defense [data-act=acro],#actions.defense [data-act=lift],#actions.attack #slide,#actions.attack [data-act=switch]{opacity:.54}
+.controlPrefs{max-width:660px;margin:auto}
+.controlPrefs h2{font-size:clamp(18px,4vh,28px)}
+.pairs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}
+.pairs fieldset{border:0;padding:0;margin:0;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pairs legend{font-size:14px;font-weight:800;margin-bottom:5px;color:#9cf5db}
+.pairs label{position:relative;display:block;cursor:pointer}
+.pairs input{position:absolute;opacity:0}
+.pairs span{display:block;background:#123e59;border:2px solid transparent;border-radius:9px;padding:10px 3px;font-size:14px;font-weight:650}
+.pairs input:checked+span{background:#83f2cd;color:#06263e;font-weight:850}
+.pairs input:checked+span:before{content:'✓ ';font-weight:900}
+.pairs input:focus-visible+span{border-color:#ffc63b}
+@media(max-width:650px){.topbar .kicker{display:none}.topbar{justify-content:space-between}.topbar button{flex:1;padding:4px 2px}}
+@media(max-height:360px){
+ .controlPrefs h2{margin:0}.controlPrefs .options,.pairs{margin:5px 0}
+ .pairs legend{font-size:12px;margin-bottom:3px}.pairs span{padding:6px 2px;font-size:12px}
+ .controlPrefs p{margin:3px 0;font-size:11px}
+ .controlPrefs button{padding:7px 13px}
+}
+@media(max-width:450px),(max-height:252px){
+ #controls.large{--key-h:48px;--key-w:56px;--gap:5px;--base:88px}
+ #controls.large #actions button{font-size:10px}
+ #controls #pad{width:35%}
+ #controls #actions{bottom:3%}
+}
+@media(max-height:229px){#controls #actions{--key-h:44px;--gap:4px}#controls #actions button{min-height:44px}}
+@media(orientation:portrait){#controls #actions{bottom:9%}#controls #pad{height:49%}}
+@supports not (width:clamp(1px,2px,3px)){
+ #controls{--key-w:55px;--key-h:48px;--base:86px}
+ #controls.large{--key-w:63px;--key-h:54px;--base:100px}
+}
 </style></head><body><canvas id="world3d" width="960" height="540" style="display:none"></canvas><canvas id="game" width="960" height="540"></canvas><div id="controls" class="hide">
  <div id="scoreboard"><span id="homeId"></span><strong id="points"></strong><span id="awayId"></span><small id="timeLeft"></small></div>
  <div id="playerInfo"><b id="shirtNo"></b><span>ENERGÍA</span><em><i id="energy"></i></em></div>
- <div id="message"></div><div id="celebrate"></div>
- <div id="stick"><div id="knob"></div></div><div id="actions"><button id="pass" data-act="pass">PASE</button><button id="shoot" data-act="shot">TIRO</button><button id="run" data-act="sprint">CORRER</button><button data-act="acro">CHILENA</button><button data-act="lift">ELEVAR</button><button data-act="switch">CAMBIO</button>
+ <div id="message" role="status"></div><div id="celebrate"></div>
+ <div id="pad" aria-hidden="true"></div><div id="stick" role="img" aria-label="Joystick de movimiento y dirección"><div id="knob"></div></div><div id="actions" role="group" aria-label="Acciones de partido"><button id="pass" data-act="pass">PASE</button><button id="shoot" data-act="shot">TIRO</button><button id="run" data-act="sprint">CORRER</button><button data-act="acro">CHILENA</button><button data-act="lift">ELEVAR</button><button data-act="switch">CAMBIO</button>
 <button id="slide" data-act="slide" aria-label="Barrida" aria-keyshortcuts="F">
   <span id="slideProgress"></span>
   <svg viewBox="0 0 32 28" aria-hidden="true">
@@ -144,8 +195,43 @@ const $=id=>document.getElementById(id), canvas=$('game'), c=canvas.getContext('
 const options=(selected)=>teams.map(t=>`<option value="${t.id}" ${t.id===selected?'selected':''}>${t.name}${t.qualified?' ✓':' *'}</option>`).join('');
 function overlay(html){paintDirty=true;screen.classList.remove('lobbyScreen');screen.classList.remove('lineup');screen.classList.remove('hide');controls.classList.add('hide');screen.innerHTML='<div class="panel">'+html+'</div>';}
 function closeOverlay(){paintDirty=true;screen.classList.remove('lobbyScreen');screen.classList.remove('lineup');screen.classList.add('hide');controls.classList.remove('hide');}
+const controlPrefs={large:false,right:false,tap:false};
+function configureControls(){
+ const el=$('controls');
+ for(const key of ['large','right','tap']){
+   if(controlPrefs[key])el.classList.add(key);else el.classList.remove(key);
+ }
+}
+function controlMenu(){
+ const inGame=state==='play'&&paused;
+ function pair(key,label,first,second){
+   return `<fieldset><legend>${label}</legend>
+     <label><input type="radio" name="${key}" value="0" ${controlPrefs[key]?'':'checked'}><span>${first}</span></label>
+     <label><input type="radio" name="${key}" value="1" ${controlPrefs[key]?'checked':''}><span>${second}</span></label></fieldset>`;
+ }
+ overlay(`<div class="controlPrefs">
+   <h2>Controles</h2>
+   <div class="pairs">
+   ${pair('large','Tamaño','Normal','Grande')}
+   ${pair('right','Joystick','Izquierda','Derecha')}
+   ${pair('tap','Correr y robar','Mantener','Un toque')}
+   </div>
+   <p>Con <b>Un toque</b>, pulsa para activar o detener la carrera y la presión. Un toque en Tiro da potencia media. Mantén para cargar más.</p>
+   <p>Puedes mover el joystick arrastrando en la zona libre de su lado.</p>
+   <div class="options"><button onclick="${inGame?'pauseGame()':'menu()'}">Volver</button>
+   <button class="primary" onclick="saveControls()">${inGame?'GUARDAR Y JUGAR':'GUARDAR'}</button></div>
+ </div>`);
+}
+function saveControls(){
+ for(const key of Object.keys(controlPrefs))controlPrefs[key]=document.querySelector('input[name="'+key+'"]:checked').value==='1';
+ configureControls();savePreferences();
+ if(state==='play'&&paused)resume();else menu();
+}
+
 function loadPreferences(){
   const prefs=readLocal(PREF)||{};
+  if(prefs.controls)for(const key of Object.keys(controlPrefs))controlPrefs[key]=prefs.controls[key]===true;
+  configureControls();
   if(teamById(prefs.home))home=teamById(prefs.home);
   if(teamById(prefs.away))away=teamById(prefs.away);
   if([0,1,2].includes(prefs.level))level=prefs.level;
@@ -155,7 +241,7 @@ function loadPreferences(){
   if(prefs.graphics==='2d')chooseGraphics('2d');
 }
 function savePreferences(){
-  writeLocal(PREF,{home:home.id,away:away.id,duration,camera:cameraMode,graphics:graphicsMode,level,guides});
+  writeLocal(PREF,{home:home.id,away:away.id,duration,camera:cameraMode,graphics:graphicsMode,level,guides,controls:controlPrefs});
 }
 function shirt(t){
   return `<svg viewBox="0 0 100 93" aria-hidden="true"><path fill="${t.color}" stroke="#ffffff75" stroke-width="2" d="M34 5L14 12 2 37 19 45 25 34 23 86H77L75 34 81 45 98 37 86 12 66 5Q50 24 34 5Z"/><path d="M34 6Q50 26 66 6M4 34L20 42M80 42L96 34" stroke="${t.trim}" stroke-width="5" fill="none"/><path d="M24 76L76 57V85H24Z" fill="#0002"/><text x="50" y="60" font-size="30" font-weight="900" text-anchor="middle" fill="${t.trim}">6</text></svg>`;
@@ -188,11 +274,11 @@ function menu(){
     </svg>
     <svg class="emblem" viewBox="0 0 120 122" aria-hidden="true"><ellipse cx="60" cy="113" rx="48" ry="6" fill="#683c1c55"/><circle cx="60" cy="59" r="52" fill="#fffbe6" stroke="#07384c" stroke-width="4"/><path fill="#0b3852" d="M50 8L45 20 72 26 88 16 70 7ZM7 60L22 42 18 25 9 40ZM26 98L42 96 30 73 10 70ZM95 99L77 100 90 77 111 66 106 85ZM94 34L104 35 113 56 104 63 91 50Z"/><path d="M45 20L53 39M22 42L40 51M30 73L43 67M42 96L61 102 77 100M70 72L77 100M76 51L91 50M72 26L78 48" fill="none" stroke="#103d55" stroke-width="2"/><path fill="#ef6337" d="M54 35L80 49 73 74 44 73 36 49Z"/><path fill="#103d552b" d="M106 35Q90 101 14 80A52 52 0 0 0 106 35Z"/></svg>
   </section>
-  <section class="modes"><div class="topbar"><span class="kicker">5 CONTRA 5</span><button onclick="settings()">Ajustes</button><button onclick="help()">Cómo jugar</button></div>
+  <section class="modes"><div class="topbar"><span class="kicker">5 CONTRA 5</span><button onclick="settings()">Ajustes</button><button onclick="controlMenu()">Controles</button><button onclick="help()">Cómo jugar</button></div>
   <div class="kits">${pickTeam('home',home)}<i>VS</i>${pickTeam('away',away)}</div>
   <p class="note">✓ Clasificadas al 16/12/2026  ·  * Simuladas</p>
   <div class="choices">${resumeBtn}<button class="primary" onclick="begin('quick')">PARTIDO RÁPIDO</button><button class="cupbtn" onclick="newCup()">${resumeBtn?'NUEVO MUNDIAL':'MUNDIAL 16'}</button></div>
-  <div class="note">Juego independiente sin afiliación oficial  ·  0.4.0</div></section></div>`);
+  <div class="note">Juego independiente sin afiliación oficial  ·  0.5.0</div></section></div>`);
   screen.classList.add('lobbyScreen');
 }
 function settings(){
@@ -395,7 +481,7 @@ function closest(side,point,field=true){
 }
 function reduced(side){return match.players.filter(p=>p.side===side&&p.off>0).sort((a,b)=>a.off-b.off);}
 function replaceSentOff(p){
-  p.off=0;p.card=0;p.energy=100;
+  p.off=0;p.card=0;p.energy=100;p.spill=p.impact=p.recoil=null;
   if(!p.side&&match.bench.length){
     Object.assign(p,match.bench.shift());
   }else{
@@ -414,14 +500,26 @@ function foul(p,rival,reckless){
       finish(p.side?match.a.id:match.b.id,'forfeit');return;
     }
   }
-  freeKick(rival.side,rival.x,rival.y,rival);tell(msg,1.8);saveCup();
+  const old=match.players.map(q=>({x:q.x,y:q.y}));
+  const dx=rival.x-p.x,dy=rival.y-p.y,len=Math.hypot(dx,dy)||1;
+  react(rival,dx,dy,reckless?1:.78,true);
+  freeKick(rival.side,rival.x,rival.y,rival);
+  const setup=match.restart.setup=[];
+  match.players.forEach((q,i)=>{
+    if(q.off)return;
+    const slideThrough=q===p&&p.spill?2:q===rival?8:0;
+    if(!slideThrough&&q.x===old[i].x&&q.y===old[i].y)return;
+    setup.push({index:i,...old[i],toX:q.x,toY:q.y,dx:slideThrough*dx/len,dy:slideThrough*dy/len});
+    q.x=old[i].x;q.y=old[i].y;q.vx=q.vy=0;q.recoil=null;
+  });
+  tell(msg,1.8);saveCup();
 }
 function substitute(index){
   if(!paused||state!=='play')return;
   const p=match.players[index];if(!p||p.off||p.side||!p.i||!match.bench.length)return;
   const bench=match.bench.sort((a,b)=>b.energy-a.energy),fresh=bench.shift();
   bench.push({number:p.number,card:p.card,energy:p.energy});
-  Object.assign(p,fresh,{slide:null,slideReady:0,cd:0,vx:0,vy:0,mx:0,my:0,bicycleQueued:false,bicycleUntil:0,anim:null});
+  Object.assign(p,fresh,{impact:null,recoil:null,spill:null,slide:null,slideReady:0,cd:0,vx:0,vy:0,mx:0,my:0,bicycleQueued:false,bicycleUntil:0,anim:null});
   saveCup();tell('ENTRA EL N.º '+p.number,1.1);resume();
 }
 function benchMenu(){
@@ -432,10 +530,13 @@ function benchMenu(){
 function freeKick(side,x,y,taker){
   const p=taker||closest(side,{x,y});p.cd=0;
   p.x=clamp(x,L+22,R-22);p.y=clamp(y,T+10,B-10);
+  let displaced=0;
   match.players.forEach(q=>{
     if(!q.off&&q!==p&&q.i&&dist(q,p)<65){
       q.x=clamp(p.x+(side?-68:68),L+5,R-5);
-      if(dist(q,p)<60)q.y=clamp(p.y+(p.y<CY?69:-69),T+5,B-5);
+      const offset=dist(q,p)<60?69:0;
+      q.y=clamp(p.y+(p.y<CY?1:-1)*(offset+displaced*18),T+5,B-5);
+      displaced++;
     }
   });
   placeBall(p,p.x,p.y);match.stoppage=1;match.restart={type:'LIBRE',left:4};
@@ -587,6 +688,7 @@ function takePending(m){
  if(p!==m.players[active]||clock>until||(b.owner&&b.owner!==p)){
    pending=null;return;
  }
+ if(p.slide)return;
  const overhead=action==='acro';
  if(overhead?overheadReach(p,b):b.owner===p&&p.cd<=.08){
    pending=null;act(action,charge,aim);
@@ -596,12 +698,110 @@ function takePending(m){
 // The same simulation clock drives the slide, sand trail, contact and recovery.
 const SLIDE={cost:18,travel:.34,recover:.61,delay:1.65};
 const slideButton=$('slide'),slideMeter=$('slideProgress');
-function slidePose(p){
-  if(!p.slide)return 0;
-  const age=clock-p.slide.at;
-  const t=clamp(Math.min(age/.115,(SLIDE.recover-age)/.235),0,1);
-  return t*t*(3-2*t);
+// Motion and contact are in pitch coordinates. A yard on the depth axis
+// is shorter on the game board than a yard along the touchline.
+const DEPTH_SCALE=19.3/13.4;
+function ease(t){t=clamp(t,0,1);return t*t*(3-2*t);}
+function slideState(p){
+ return p.slide||(p.spill&&clock-p.spill.at<SLIDE.recover?p.spill:null);
 }
+function slidePose(p){
+ const s=slideState(p);
+ if(!s)return 0;
+ const t=clock-s.at;
+ return ease(t/.145)*ease((SLIDE.recover-t)/.265);
+}
+function footReach(s){
+ return 1/Math.hypot(s.x/19.3,s.y/13.4);
+}
+function react(p,x,y,force,trip=false){
+ if(p.off)return;
+ const old=p.impact;
+ if(old&&clock-old.at<.24&&!trip)return;
+ const d=Math.hypot(x,y)||1;
+ p.impact={at:clock,x:x/d,y:y/d,force,trip};
+}
+function balance(p){
+ const h=p.impact;
+ if(!h)return 0;
+ const age=clock-h.at;
+ return h.force*ease(age/(h.trip?.15:.085))*ease(1-age/(h.trip?.58:.32));
+}
+// Only cancel inward speed. Keep tangential running and let the lighter
+// player yield more. A second pass also separates small groups near the lines.
+function contacts(m,dt){
+ const players=m.players;
+ for(const p of players){
+   if(p.off)continue;
+   if(p.impact&&clock-p.impact.at>.62)p.impact=null;
+   if(p.spill&&clock-p.spill.at>=SLIDE.recover)p.spill=null;
+   if(!p.recoil)continue;
+   const r=p.recoil,damp=Math.exp(-dt*14);
+   if(!p.slide){
+     p.x=clamp(p.x+r.x*dt,L+5,R-5);p.y=clamp(p.y+r.y*dt,T+5,B-5);
+   }
+   r.x*=damp;r.y*=damp;
+   if(Math.abs(r.x)+Math.abs(r.y)<1)p.recoil=null;
+ }
+ for(let step=0;step<2;step++)for(let i=0;i<players.length;i++){
+   const a=players[i];if(a.off)continue;
+   for(let j=i+1;j<players.length;j++){
+     const b=players[j];if(b.off)continue;
+     let dx=b.x-a.x,dy=(b.y-a.y)*DEPTH_SCALE;
+     if(Math.abs(dx)>32||Math.abs(dy)>32)continue;
+     let d=Math.hypot(dx,dy);
+     if(d<.0001){dx=a.side? -1:1;dy=0;d=1;}
+     const nx=dx/d,ny=dy/d;
+     let gap=14.6;
+     const low=a.slide?a:b.slide?b:null;
+     if(low){
+       const s=low.slide,sign=low===a?1:-1;
+       const front=sign*(s.x*nx+s.y*DEPTH_SCALE*ny)/Math.hypot(s.x,s.y*DEPTH_SCALE);
+       // Reserve room for the planted hand and the extended shin. A trailing
+       // opponent should not be pushed away by a foot pointing away from them.
+       gap+=slidePose(low)*(front>0?(s.hit?7:10)*front**4:3*front**2);
+     }
+     if(d>=gap)continue;
+     const closing=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny*DEPTH_SCALE;
+     const ma=a.slide?1.65:a.i===0?1.35:1,mb=b.slide?1.65:b.i===0?1.35:1;
+     const share=mb/(ma+mb),push=gap-d;
+     a.x=clamp(a.x-nx*push*share,L+5,R-5);a.y=clamp(a.y-ny*push*share/DEPTH_SCALE,T+5,B-5);
+     b.x=clamp(b.x+nx*push*(1-share),L+5,R-5);b.y=clamp(b.y+ny*push*(1-share)/DEPTH_SCALE,T+5,B-5);
+     if(closing<=0||step!==0)continue;
+     for(const p of [a,b]){
+       const sign=p===a?-1:1,weight=p===a?share:1-share;
+       const impulse=closing*weight,ux=nx*sign,uy=ny*sign/DEPTH_SCALE;
+       p.vx+=ux*impulse;p.vy+=uy*impulse;
+       if(p.mx!=null){
+         const inward=Math.min(0,p.mx*ux+p.my*uy*DEPTH_SCALE*DEPTH_SCALE);
+         p.mx-=ux*inward;p.my-=uy*inward;
+       }
+       if(p.slide||closing<55||p.impact&&clock-p.impact.at<.24)continue;
+       react(p,ux,uy,clamp(impulse/130,.18,.8));
+       const recoil=Math.min(44,impulse*.43);
+       p.recoil={x:ux*recoil,y:uy*recoil};
+     }
+   }
+ }
+}
+// Keep the foul at the contact point while the players regain their balance.
+// The four-second free-kick clock starts only after they reach their places.
+function settleContact(m){
+ const r=m.restart,t=1-m.stoppage,progress=ease((t-.44)/.56);
+ for(const move of r.setup){
+   const p=m.players[move.index];
+   const drift=ease(t/.24)*(1-progress);
+   p.x=clamp(move.x+(move.toX-move.x)*progress+move.dx*drift,L+5,R-5);
+   p.y=clamp(move.y+(move.toY-move.y)*progress+move.dy*drift,T+5,B-5);
+   if(t>=.44&&t<1){
+     const phase=(t-.44)/.56;
+     const speed=6*phase*(1-phase)/.56;
+     p.vx=(move.toX-move.x)*speed;p.vy=(move.toY-move.y)*speed;
+   }else p.vx=p.vy=0;
+ }
+ if(!m.stoppage)delete r.setup;
+}
+
 function slideBlock(m,p){
   if(m.restart||m.stoppage>0)return 'ESPERA AL SAQUE';
   if(m.ball.owner&&!m.ball.owner.side)return 'SOLO EN DEFENSA';
@@ -613,8 +813,9 @@ function slideBlock(m,p){
 function updateSlideButton(m,p){
   const blocked=slideBlock(m,p);
   const wait=Math.max(0,(p.slideReady||0)-clock);
-  const className=blocked?'waiting':'';
-  if(slideButton.className!==className)slideButton.className=className;
+  if(slideButton.setAttribute&&slideButton.getAttribute('aria-disabled')!==String(!!blocked))
+    slideButton.setAttribute('aria-disabled',String(!!blocked));
+  if(blocked)slideButton.classList.add('waiting');else slideButton.classList.remove('waiting');
   const size='scaleX('+(wait?1-wait/SLIDE.delay:blocked?0:1)+')';
   if(slideMeter.style.transform!==size)slideMeter.style.transform=size;
 }
@@ -628,7 +829,10 @@ function startSlide(m,p,aim){
   if(shotHold)toggleShot(false,false);
   p.energy-=SLIDE.cost;p.slideReady=clock+SLIDE.delay;
   p.mx=p.my=0;pending=null;pressing=false;p.bicycleQueued=false;p.bicycleUntil=0;
-  p.slide={at:clock,x:len?x/len:1,y:len?y/len:0,hit:false};
+  const ux=len?x/len:1,uy=len?y/len:0;
+  const run=clamp(ux*p.vx+uy*p.vy,0,176);
+  p.slide={at:clock,x:ux,y:uy,launch:212+run*.20,hit:false};
+  p.anim=null;p.impact=null;p.recoil=null;
   p.cd=SLIDE.recover;
 }
 // Sweep from the previous hip position to the extended foot, including close touches.
@@ -642,18 +846,22 @@ function slideContact(s,x,y,target,radius,reach){
 function stepSlide(m,p,dt){
   const s=p.slide,age=clock-s.at;
   if(age>=SLIDE.recover){p.slide=null;p.vx=p.vy=0;return;}
-  const speed=s.hit?0:clamp(1-age/SLIDE.travel,0,1)*265;
+  // Push off the back foot, glide, then brake in the sand. A touch slows
+  // the player down over several ticks, without stopping the hip mid-stride.
+  const glide=1-ease((age-.068)/(SLIDE.travel-.068));
+  const brake=s.hit?.52*Math.exp(-Math.max(0,clock-(s.hitAt||s.at))*16):1;
+  const speed=(s.launch||212)*Math.min(1,.76+age*4)*glide*brake;
   const x=p.x,y=p.y;
   p.x=clamp(x+s.x*speed*dt,L+5,R-5);p.y=clamp(y+s.y*speed*dt,T+5,B-5);
   p.vx=(p.x-x)/dt;p.vy=(p.y-y)/dt;p.dribbleX=s.x;p.dribbleY=s.y;
-  if(!speed)return;
-  if(sandDust.length<63){
+  if(speed<1)return;
+  if(speed>35&&sandDust.length<63){
     const kick=Math.sin(age*80)*40;
     sandDust.push({x:p.x,y:p.y,vx:-s.x*42+s.y*kick,vy:-s.y*42-s.x*kick,life:.38,max:.38});
   }
   const b=m.ball;
-  if(b.owner&&(!b.owner.side||b.owner.i===0))return;
-  const reach=(p.x-x)*s.x+(p.y-y)*s.y+5+slidePose(p)*14;
+  if(s.hit||b.owner&&(!b.owner.side||b.owner.i===0))return;
+  const reach=(p.x-x)*s.x+(p.y-y)*s.y+5+slidePose(p)*(footReach(s)-5);
   const ball=b.z<=12?slideContact(s,x,y,b,9,reach):Infinity;
   let rival=null,body=Infinity;
   for(const q of m.players){
@@ -662,11 +870,24 @@ function stepSlide(m,p,dt){
     if(d<body){body=d;rival=q;}
   }
   if(ball!==Infinity&&ball<=body){
-    s.hit=true;p.vx=p.vy=0;
+    s.hit=true;s.hitAt=clock;
+    p.vx*=.62;p.vy*=.62;
+    // A dispossessed runner steps over the leg and carries momentum to one side.
+    const runner=b.owner;
+    if(runner&&dist(runner,p)<43){
+      const turn=(runner.y-p.y)*s.x-(runner.x-p.x)*s.y>=0?1:-1;
+      const dx=s.x*.34-s.y*turn,dy=s.y*.34+s.x*turn;
+      react(runner,dx,dy,.75);
+      runner.recoil={x:dx*74,y:dy*63};
+      // Let the runner finish a sidestep instead of instantly running back into the defender.
+      runner.impact.stepX=clamp(runner.vx*.48+dx*32,-83,83);
+      runner.impact.stepY=clamp(runner.vy*.48+dy*78,-83,83);
+    }
     Object.assign(b,{owner:p,last:0,receiver:null,lock:.65,z:0,vx:0,vy:0,vz:0});
     tell('¡BARRIDA LIMPIA!',.85);
   }else if(rival){
     const behind=s.x*rival.vx+s.y*rival.vy>35;
+    p.spill={...s,at:Math.min(s.at,clock-.06)};
     p.slide=null;p.vx=p.vy=0;
     const awayFromBall=ball===Infinity&&dist(rival,b)>35;
     foul(p,rival,behind||awayFromBall);
@@ -682,17 +903,20 @@ function shotAim(hold){
  if(aim.len){hold.aim=aim;hold.aimAt=clock;}
  return !aim.len&&hold.aim&&clock-hold.aimAt<=.10?hold.aim:aim;
 }
+function finishingRecovery(p,b){
+ return b.owner===p&&(p.slide||p.cd>.08)&&p.cd<=.28;
+}
 function toggleShot(starting,release=true){
  if(starting){
    if(state!=='play'||paused||shotHold||pressing)return;
    const p=match.players[active],b=match.ball;
-   if(p.slide)return;
+   if(p.slide&&!finishingRecovery(p,b)){tell('LEVANTÁNDOSE',.36);return;}
    if(b.owner&&b.owner.side&&!match.restart&&match.stoppage<=0){
      pressing=true;
      act('shot');return;
    }
    if(!canShoot(p,b)&&!receiving(b,p))return;
-   if(p.cd>.08&&!receiving(b,p))return;
+   if(p.cd>.08&&!receiving(b,p)&&!finishingRecovery(p,b))return;
    shotHold={at:clock,player:p};shotAim(shotHold);
  }else{
    pressing=false;
@@ -707,7 +931,12 @@ function toggleShot(starting,release=true){
 function act(a,charge=0,aim=movementInput()){
  if(state!=='play'||paused)return;
  const m=match,b=m.ball,p=m.players[active],acro=a==='acro';
- if(p.slide||m.restart&&(b.owner.side||!b.owner.i))return;
+ if(m.restart&&(b.owner.side||!b.owner.i))return;
+ // Preserve the last deliberate press as a player rises from a successful challenge.
+ if((a==='pass'||a==='shot'||a==='lift')&&finishingRecovery(p,b)){
+   queueAction(a,charge,aim,p,clock+.36);return;
+ }
+ if(p.slide){tell('LEVANTÁNDOSE',.35);return;}
  if(m.stoppage>0){
    if(b.owner===p&&(a==='pass'||a==='shot')&&m.stoppage<=.85)
      queueAction(a,charge,aim,p,clock+m.stoppage+.2);
@@ -734,7 +963,8 @@ function act(a,charge=0,aim=movementInput()){
      if(d<30){
        const dx=rival.x-p.x,dy=rival.y-p.y;
        const onTarget=!aim.len||(dx*aim.x+dy*aim.y)>-d*.15;
-       if(onTarget&&(dist(b,p)<22||d<17)){
+       if(onTarget&&dist(b,p)<23){
+         react(rival,dx,dy,.5);
          Object.assign(b,{owner:p,last:0,lock:.45,receiver:null,flight:null,z:0,vx:0,vy:0,vz:0});
          p.cd=.18;p.anim={kind:'tackle',time:clock};pressing=false;
          tell('¡RECUPERACIÓN!',.68);
@@ -776,7 +1006,7 @@ let accumulator=0,paintDirty=true,slowFrames=0,lowDetail=false;
 function resetTime(){last=null;accumulator=0;paintDirty=true;}
 function clearInputs(){
   pending=null;pressing=false;
-  joy={x:0,y:0};sprint=false;keys={};pointer=null;knob.style.transform='';
+  joy={x:0,y:0};sprint=false;keys={};clearHolds();
   if(shotHold)toggleShot(false,false);
 }
 function pauseGame(){
@@ -786,6 +1016,7 @@ function pauseGame(){
   overlay(`<div class="kicker">${match.a.id}  ${match.ga} – ${match.gb}  ${match.b.id}</div>
     <h2>PAUSA</h2><p>${mode==='cup'?(savingOK?'Partido guardado':'Guardado no disponible'):match.label}</p>
     <div class="options"><button class="primary" onclick="resume()">CONTINUAR</button>
+    <button onclick="controlMenu()">Controles</button>
     <button onclick="benchMenu()">Sustituciones</button>
     <button onclick="switchQuality()">Gráficos · ${graphicsMode==='3d'?'3D':'2.5D'}</button>
     ${graphicsMode==='3d'?`<button onclick="cycleView()">Cámara · ${{close:'Cercana',tv:'TV',wide:'Estadio'}[cameraMode]}</button>`:''}
@@ -805,7 +1036,14 @@ function backGame(){
   else if(state==='result')afterMatch();
   else {if(state==='pen')saveCup();menu();}
 }
-window.pauseGame=pauseGame;window.backGame=backGame;$('pause').onclick=pauseGame;
+window.pauseGame=pauseGame;window.backGame=backGame;
+function pauseTouch(e){
+ if(!controlsLive())return;
+ e.preventDefault();pauseGame();
+}
+$('pause').onpointerdown=pauseTouch;
+$('pause').ontouchstart=pauseTouch;
+$('pause').onclick=()=>{if(controlsLive())pauseGame();};
 function frame(ts){
   const elapsed=last===null?0:Math.max(0,(ts-last)/1000);last=ts;
   const playing=state==='play'&&!paused;
@@ -873,11 +1111,17 @@ function support(m,b,dt){
   for(const q of m.players){
     q.cd=Math.max(0,q.cd-dt);
     if(q.off||q===m.players[active])continue;
-    if(q.slide){q.slide=null;q.vx=q.vy=0;}
+    if(q.slide){q.spill=q.slide;q.slide=null;q.vx=q.vy=0;}
     const own=q.side?R:L,dir=q.side?-1:1,team=q.side?m.b:m.a;
-    const sp=(91+(team.skill-75)*.45)*(q.side?[.84,1,1.12][level]:1);
+    const sp=(91+(team.skill-75)*.45)*(q.side?[.84,1,1.12][level]:1)*(1-.52*balance(q));
     if(q.i===0){defendGoal(q,own,dir,b,dt);continue;}
     if(b.owner===q){if(q.side)botAttack(q,b,m,sp,dt);continue;}
+    const h=q.impact;
+    if(h&&h.stepX!=null&&clock-h.at<.30){
+      const vx=h.stepX,vy=h.stepY;
+      move(q,clamp(q.x+vx,L+5,R-5),clamp(q.y+vy,T+5,B-5),Math.hypot(vx,vy),dt);
+      continue;
+    }
     const attack=b.owner&&b.owner.side===q.side,chasing=q===near[q.side]&&!attack;
     const shift=(b.x-CX)*(attack?.50:.38),wing=q.i%2?T+(B-T)*.22:T+(B-T)*.78;
     let tx=q.base.x+shift+(attack?dir*38:0),ty=attack?wing+(b.y-CY)*.15:q.base.y+(b.y-CY)*.26;
@@ -905,6 +1149,8 @@ function support(m,b,dt){
     if(q.side&&b.owner&&b.owner.side===0&&b.owner.i&&b.lock<=0&&dist(q,b.owner)<17&&q.cd===0&&Math.random()<dt*[.50,.99,1.56][level]){
       const behind=(q.x-b.owner.x)*b.owner.vx+(q.y-b.owner.y)*b.owner.vy<-680;
       if(behind&&Math.random()<.30){foul(q,b.owner,true);return;}
+      if(dist(q,b)>23)continue;
+      react(b.owner,b.owner.x-q.x,b.owner.y-q.y,.5);
       b.owner=q;b.last=1;b.lock=.32;q.cd=.65;q.anim={kind:'tackle',time:clock};
     }
   }
@@ -924,7 +1170,10 @@ function update(dt){
  if(m.stoppage>0){
    m.stoppage=Math.max(0,m.stoppage-dt);
    if(m.goalSide!=null)settleGoal(m,dt);
-   else if(!m.stoppage)takePending(m);
+   else{
+     if(m.restart&&m.restart.setup)settleContact(m);
+     if(!m.stoppage)takePending(m);
+   }
    return;
  }
  if(m.restart){takeRestart(m,dt);return;}
@@ -943,6 +1192,7 @@ function update(dt){
  if(p.slide){
    stepSlide(m,p,dt);
    if(m.restart||m.result)return;
+   if(!p.slide)takePending(m);
  }else{
    if(p.bicycleQueued&&clock<p.bicycleUntil&&!b.owner&&b.z>=22&&b.z<77&&dist(p,b)<43){p.bicycleQueued=false;act('acro');}
    if(p.bicycleQueued&&clock>=p.bicycleUntil)p.bicycleQueued=false;
@@ -964,6 +1214,7 @@ function update(dt){
    const isDribble=b.owner===p,fast=!meet&&(sprint||keys.Shift)&&p.energy>5&&(input.len>.18||press);
    let speed=fast?(isDribble?153:176):(isDribble?116:133);
    p.energy=clamp(p.energy+(fast?-18:15)*dt,0,100);
+   speed*=1-.4*balance(p);
    if(shotHold&&!meet)speed*=.77;
    const turn=(p.mx||0)*dx+(p.my||0)*dy<0;
    const alpha=1-Math.exp(-dt*(turn||meet?34:input.len>.12?23:28));
@@ -976,19 +1227,13 @@ function update(dt){
 
 support(m,b,dt);if(m.restart||m.result)return;
 
-for(let i=0;i<m.players.length;i++)for(let j=i+1;j<m.players.length;j++){
- const a=m.players[i],q=m.players[j];if(a.off||q.off)continue;
- let x=q.x-a.x,y=q.y-a.y,d=Math.hypot(x,y);
- if(d<14){
-   if(d<.001){x=1;y=0;d=.001;}
-   const n=(14-d)*.5/Math.hypot(x,y);
-   a.x=clamp(a.x-x*n,L+5,R-5);a.y=clamp(a.y-y*n,T+5,B-5);
-   q.x=clamp(q.x+x*n,L+5,R-5);q.y=clamp(q.y+y*n,T+5,B-5);
- }
-}
+contacts(m,dt);
 for(let q of m.players){if(!q.off&&Math.hypot(q.vx,q.vy)>60&&Math.random()<dt*8&&sandDust.length<65)sandDust.push({x:q.x,y:q.y,vx:rand(-18,18)-q.vx*.12,vy:rand(-15,15)-q.vy*.12,life:.32,max:.32});}
 if(b.owner){b.flight=null;let q=b.owner,mag=Math.hypot(q.vx,q.vy),dx=mag>8?q.vx/mag:(q.dribbleX!=null?q.dribbleX:(q.side?-1:1)),dy=mag>8?q.vy/mag:(q.dribbleY!=null?q.dribbleY:0);
- const step=mag>12?Math.sin(clock*(mag>140?17:12)+q.i*1.7):0,lead=q.i===0?8:10+(mag>30?2.6:0);
+ const sliding=q.slide&&q.slide.hit;
+ const step=!sliding&&mag>12?Math.sin(clock*(mag>140?17:12)+q.i*1.7):0;
+ const lead=q.i===0?8:sliding?10+(footReach(q.slide)-10)*slidePose(q):10+(mag>30?2.6:0);
+ if(sliding){dx=q.slide.x;dy=q.slide.y;}
  const ox=clamp(q.x+dx*lead-dy*step*2.6,L+2,R-2),oy=clamp(q.y+dy*lead+dx*step*2.6,T+2,B-2);
  const a=Math.min(1,(1-Math.exp(-dt*34)));b.x+=(ox-b.x)*a;b.y+=(oy-b.y)*a;b.z=q.i===0?17:Math.abs(step)*1.4;b.vx=b.vy=b.vz=0;b.receiver=null;
  }else{let prevX=b.x,prevY=b.y,prevZ=b.z;b.x+=b.vx*dt;b.y+=b.vy*dt;let drag=b.z>1?.91:b.flight?.48:.31;b.vx*=Math.pow(drag,dt);b.vy*=Math.pow(drag,dt);b.z+=b.vz*dt;b.vz-=520*dt;if(b.z<0){b.z=0;b.vz=Math.abs(b.vz)>70?-b.vz*.24:0;if(prevZ>3){b.vx*=.86;b.vy*=.86;}}
@@ -1055,13 +1300,15 @@ function drawPlayer(p){
  const {skin,hair,hairKind,beard,number}=lookFor(p,team);
  const ink=lightShirt(shirt)?'#092842':'#ffffff',glove=keeper?'#fff5dd':skin;
  const pos=project(p.x,p.y),speed=Math.hypot(p.vx,p.vy),slide=slidePose(p);
- let fx=p.slide?p.slide.x:speed>3?p.vx/speed:p.faceX!=null?p.faceX:(p.side?-1:1);
- let fy=p.slide?p.slide.y:speed>3?p.vy/speed:p.faceY||0;
+ const phase=slideState(p),impact=balance(p),trip=p.impact&&p.impact.trip?impact:0;
+ const stagger=impact?p.impact.x*impact:0;
+ let fx=phase?phase.x:speed>3?p.vx/speed:p.faceX!=null?p.faceX:(p.side?-1:1);
+ let fy=phase?phase.y:speed>3?p.vy/speed:p.faceY||0;
  p.faceX=fx;p.faceY=fy;
  function pulse(kind){return p.anim&&p.anim.kind===kind?Math.sin(Math.PI*clamp((clock-p.anim.time)/.46,0,1)):0;}
  const acro=pulse('acro'),save=pulse('save'),kick=pulse('kick'),step=Math.sin(clock*(speed>140?17:13)+id)*Math.min(1,speed/90)*(1-slide);
- const back=fy<-.4,turn=Math.abs(fx),shoulder=8.6-2.3*turn,lean=fx*(speed>5?2:0)-fx*11*slide;
- const hipY=-17+13*slide,top=hipY+(-17+4*slide),headY=top-7,headX=lean+fx*1.3;
+ const back=fy<-.4,turn=Math.abs(fx),shoulder=8.6-2.3*turn,lean=fx*(speed>5?2:0)-fx*11*slide+stagger*6+trip*fx*5;
+ const hipY=-17+13*slide+impact*2+trip*3,top=hipY+(-17+4*slide),headY=top-7,headX=lean+fx*1.3;
  const stroke=(x,y,u,v,col,w)=>seg(c,x,y,u,v,col,w);
  c.save();c.translate(pos.x,pos.y);c.scale(pos.k,pos.k);
  oval(c,4,2,13+slide*9,4,'#54311e45');
@@ -1073,16 +1320,17 @@ function drawPlayer(p){
  if(acro){c.translate(0,-9*acro);c.rotate(-fx*acro*1.25);}
  for(const side of [-1,1]){
    const leg=side===1,drive=leg?kick:0;
-   const x=side*3.6,foot=x+fx*(step*side*6+drive*13+slide*(leg?21:9));
+   const x=side*3.6,foot=x+fx*(step*side*6+drive*13+slide*(leg?17:6))+stagger*side*4;
    const y=-Math.max(0,step*side*4)-drive*9+slide*fy*(leg?10:5);
-   const u=(x+foot)/2+fx*2,v=(hipY+y)/2-(leg?0:5*slide);
+   const fold=Math.sin(slide*Math.PI);
+   const u=(x+foot)/2+fx*(2+fold*4),v=(hipY+y)/2-fold*3-(leg?0:5*slide)-trip*2;
    stroke(x,hipY,u,v,skin,5.4);stroke(u,v,foot,y,skin,4.2);
    stroke(foot,y,foot+fx*3.4,y+.6,skin,3.3);
    stroke(x,hipY,x+(u-x)*.64,hipY+(v-hipY)*.64,shorts,7.5);
    stroke(foot,y-2,foot+.5,y-1,'#ffefd1',2.1);
-   const elbow=lean+side*(shoulder+2)-fx*step*side*3,ey=top+9;
-   let hand=elbow+fx*step*side*6-fx*4*slide,hy=top+15-Math.abs(step)*4-save*21;
-   if(side<0)hy+=(0-hy)*slide;
+   const elbow=lean+side*(shoulder+2+impact*4)-fx*step*side*3,ey=top+9-impact*3;
+   let hand=elbow+fx*step*side*6-fx*4*slide,hy=top+15-Math.abs(step)*4-save*21-impact*8;
+   if(side<0)hy+=(0-hy)*Math.min(1,slide*1.23);else hand+=fx*slide*9;
    stroke(lean+side*shoulder,top+1,elbow,ey,skin,4.7);
    stroke(elbow,ey,hand,hy,skin,3.8);
    stroke(lean+side*shoulder,top+1,elbow,top+6,shirt,6.3);
@@ -1137,12 +1385,18 @@ function drawHud(m,p){
  displayText(hud.shoot,defending?'ROBAR':'TIRO');
  displayText(hud.pass,defending?'CERCA':'PASE');
  const holding=shotHold||pressing;
- hud.shoot.className=holding?'held':'';
+ if(holding)hud.shoot.classList.add('held');else hud.shoot.classList.remove('held');
  hud.shoot.style.cssText=shotHold?'--power:'+Math.round(clamp((clock-shotHold.at)/.67,0,1)*100)+'%':'';
- hud.run.className=sprint||keys.Shift?'held':'';
+ if(sprint||keys.Shift)hud.run.classList.add('held');else hud.run.classList.remove('held');
+ if(hud.run.setAttribute){
+   if(hud.run.getAttribute('aria-pressed')!==String(!!sprint))hud.run.setAttribute('aria-pressed',String(!!sprint));
+   if(defending){
+     if(hud.shoot.getAttribute('aria-pressed')!==String(!!pressing))hud.shoot.setAttribute('aria-pressed',String(!!pressing));
+   }else if(hud.shoot.hasAttribute('aria-pressed'))hud.shoot.removeAttribute('aria-pressed');
+ }
  updateSlideButton(m,p);
  const goal=m.goalSide!=null;
- if(state==='play'&&!paused&&controls.className!==(goal?'goalMoment':''))controls.className=goal?'goalMoment':'';
+ if(goal)controls.classList.add('goalMoment');else controls.classList.remove('goalMoment');
  const banner=goal?(m.goalSide?m.b:m.a).id:'';
  if(banner!==lastGoal){
    lastGoal=banner;
@@ -1154,8 +1408,9 @@ function drawHud(m,p){
  if(m.restart&&(!message||message===m.restart.type)){
    message=m.restart.type+' · '+(defending?'RIVAL':b.owner.i?'PASE / TIRO':'PORTERO')+' · '+Math.ceil(m.restart.left)+' s';
  }
- if(pending)message=pending.action==='acro'?'CHILENA PREPARADA':pending.action==='pass'?'PASE PREPARADO':'TIRO PREPARADO';
+ if(pending)message={acro:'CHILENA PREPARADA',pass:'PASE PREPARADO',shot:'TIRO PREPARADO',lift:'ELEVACIÓN PREPARADA'}[pending.action];
  if(pressing)message='PRESIÓN';
+ if(p.slide&&p.slide.hit&&!pending&&clock-p.slide.at>.32)message='PASE O TIRO';
  displayText(hud.message,message);
 }
 function drawRadar(m,p,target){
@@ -1401,6 +1656,14 @@ function create3D(){
    [[0,1],[1,1],[.26,0]],[[.15,.5],[0,.66],[0,.86],[.16,1],[.84,1],[1,.86],[1,.66],[.85,.5],[.15,.5],[0,.35],[0,.14],[.16,0],[.84,0],[1,.14],[1,.35],[.85,.5]],
    [[.1,0],[.82,0],[1,.18],[1,.84],[.85,1],[.15,1],[0,.84],[0,.56],[.15,.43],[1,.43]]
  ];
+ // Find the knee or elbow on the bend side of a two-segment limb. During
+ // recovery this keeps the foot and support hand planted while the hip rises.
+ function jointAt(root,end,bend,length){
+   const delta=sub(end,root),axis=unit(delta);
+   const perp=unit(sub(bend,mul(axis,dot(bend,axis))));
+   const flex=Math.sqrt(Math.max(0,length*length-dot(delta,delta)*.25));
+   return add(add(root,mul(delta,.5)),mul(perp,flex));
+ }
  function human(p,m,activeIndex,time){let [x,_,z]=pos(p.x,p.y),sp=Math.hypot(p.vx,p.vy),dx=p.vx/19.3,dz=p.vy/13.4;
  if(m.showcase)x=(p.side?1:-1)*.89*cv.width/cv.height;
  const seed=p.i+p.side*5,keeper=p.i===0,active=p.side===0&&p.i===activeIndex;
@@ -1408,11 +1671,13 @@ function create3D(){
  const age=p.anim?Math.max(0,time-p.anim.time):1;
  let facing=sp>3?Math.atan2(dx,dz):(m.showcase?p.facing3:Math.atan2((m.ball.x-p.x)/19.3,(m.ball.y-p.y)/13.4));
  if(m.ball.owner===p&&sp<=3)facing=p.facing3!=null?p.facing3:(p.side?-Math.PI/2:Math.PI/2);if(age<.24&&['acro','kick'].includes((p.anim&&p.anim.kind)))facing=p.side?-Math.PI/2:Math.PI/2;
- const sliding=slidePose(p);
- if(p.slide)facing=Math.atan2(p.slide.x/19.3,p.slide.y/13.4);
+ const slide=slideState(p),sliding=slidePose(p),impact=balance(p);
+ const trip=p.impact&&p.impact.trip?impact:0;
+ const rising=slide?Math.sin(Math.PI*clamp((clock-slide.at-.345)/.265,0,1)):0;
+ if(slide)facing=Math.atan2(slide.x/19.3,slide.y/13.4);
  const old=p.facing3!=null?p.facing3:facing,yaw=old+Math.atan2(Math.sin(facing-old),Math.cos(facing-old))*(1-Math.exp(-dt*(p.slide?44:22)));
  p.facing3=yaw;const F=[Math.sin(yaw),0,Math.cos(yaw)],S=[Math.cos(yaw),0,-Math.sin(yaw)];
- const target=p.slide?0:clamp(sp/137,0,1),pace=(p.stride3!=null?p.stride3:target)+(target-(p.stride3!=null?p.stride3:target))*(1-Math.exp(-dt*13));
+ const target=slide?0:clamp(sp/137,0,1),pace=(p.stride3!=null?p.stride3:target)+(target-(p.stride3!=null?p.stride3:target))*(1-Math.exp(-dt*13));
  p.stride3=pace;
  const phase=((p.phase3!=null?p.phase3:seed*1.31)+dt*pace*(8+pace*8.6))%(2*Math.PI);p.phase3=phase;
  const env=(kind,time)=>(p.anim&&p.anim.kind)===kind&&age<time?Math.sin(Math.PI*age/time):0;
@@ -1430,10 +1695,13 @@ function create3D(){
  const ink=light?'#092943':'#fafcfd',piping=light?team.color==='#f9db28'?'#006641':'#173c60':'#eff9ff';
  const motif=team.id==='SLV'?'#61d7ff':team.id==='BRA'?'#168253':tone(shirt,light?-.25:.32);
  const inspect=m.showcase===true,headDetail=!!headData&&(inspect),breath=Math.sin(time*2.2+seed*.44)*.012*(1-pace);
- const angle=(inspect?.025:.06)+pace*.22+ac*1.66+save*.28+lunge*.37-sliding*.71;
- const hop=breath+Math.abs(Math.sin(phase))*pace*.046+ac*.63-lunge*.12-save*.14-sliding*.68;
+ const push=impact?[p.impact.x,0,p.impact.y*DEPTH_SCALE]:[0,0,0];
+ const across=clamp(dot(push,S),-1,1)*impact;
+ const along=clamp(dot(push,F),-1,1)*impact;
+ const angle=(inspect?.025:.06)+pace*.22+ac*1.66+save*.28+lunge*.37-sliding*.64+rising*.31+along*.26+trip*.28;
+ const hop=breath+Math.abs(Math.sin(phase))*pace*.046+ac*.63-lunge*.12-save*.14-sliding*.665-impact*.08-trip*.15;
  const sway=Math.sin(phase)*pace*.031+(inspect?.022*Math.sin(time*1.45+seed):0);
- const lean=save*(p.anim&&p.anim.side||1)*.63+sliding*.19;
+ const lean=save*(p.anim&&p.anim.side||1)*.63-sliding*.23+across*.38;
  function local(lat,h,fore){
    lat=lat*build+sway*clamp((h-.80)*1.6,0,1);
    const dy=(h-.86)*height,yy=dy*Math.cos(lean)-lat*Math.sin(lean);
@@ -1457,6 +1725,10 @@ function create3D(){
      prev=row;
    }
  }
+ if(sliding){
+   disc(x-F[0]*.23,z-F[2]*.23,.31,.19,'#b3976c',.028);
+   disc(x+F[0]*.51,z+F[2]*.51,.23,.16,'#b3976c',.028);
+ }
  if(!simple)disc(x+.28,z-.18,.54,.29,'#c8a778',.031);disc(x+.16,z-.10,.40,.23,'#b99766',.038);disc(x+.04,z-.015,.27,.18,'#a58359',.043);if(active){
   disc(x,z,.48,.48,'#064a88',.063,true);disc(x,z,.44,.44,'#25e9ff',.066,true);
  }
@@ -1472,8 +1744,19 @@ function create3D(){
   if(inspect)ankle[2]+=side*.08;
   // One leg reaches through the ball, the other folds to absorb the slide.
   const lead=side===1;
-  const joint=blend(knee,grounded(lead?.10:-.30,lead?.15:.29,lead?.43:.24),sliding);
-  const foot=blend(ankle,grounded(lead?.09:-.45,.072,lead?.862:.53),sliding);
+  let joint=knee,foot=ankle;
+  if(sliding||impact){
+    const extension=sliding*(1-.42*rising);
+    const brace=impact*(side>0?.16:-.085);
+    const fore=lead?.81*extension:.26*extension;
+    const spread=lead?.115:-.15-.32*extension;
+    const planted=grounded(spread+across*.09,.064+(lead?trip*.09:0),fore+brace);
+    const weight=Math.max(sliding,impact,rising*.56);
+    foot=blend(ankle,planted,weight);
+    foot[1]=Math.max(.062,foot[1]);
+    const bend=add(add(mul(F,1-.88*extension),mul(S,lead?.07:-.78*extension)),[0,lead?.68:.77,0]);
+    joint=blend(knee,jointAt(hip,foot,bend,.417*height),Math.min(1,weight*2.7));
+  }
   const hem=blend(hip,joint,.54),calf=blend(joint,foot,.37);
   tube(hip,hem,.117*build,.103*build,shorts,9);
   tube(blend(hip,hem,.88),hem,.106*build,.105*build,shirt,9);
@@ -1595,10 +1878,23 @@ function create3D(){
      elbow=local(side*.419,1.13,-.031);
      hand=local(side*.213,1.002,.073);
    }
-   if(sliding){
-     elbow=blend(elbow,grounded(side*.31,side<0?.28:.52,-.38),sliding);
-     hand=blend(hand,grounded(side*.405,side<0?.07:.42,-.49),sliding);
+   if(impact){
+     const spread=impact*.19;
+     elbow=add(add(elbow,mul(S,side*spread)),[0,spread*.63,0]);
+     hand=add(add(hand,mul(S,side*spread*1.56)),[0,spread*1.76,0]);
    }
+   if(sliding){
+     const support=side<0;
+     const rest=grounded(support?-.40:.52,support?.063:.39,support?-.48:.06);
+     const weight=support?Math.min(1,sliding*1.24):sliding;
+     hand=blend(hand,rest,weight);
+     // The near arm braces on the sand, the other counterbalances the leg.
+     const reach=sub(hand,shoulder);
+     if(dot(reach,reach)>.56*.56)hand=add(shoulder,mul(unit(reach),.56));
+     const bend=add(mul(S,side*.52),mul(F,-.7));
+     elbow=blend(elbow,jointAt(shoulder,hand,bend,.285),Math.min(1,weight*2));
+   }
+
    const cuff=blend(shoulder,elbow,.52);
    ellipsoid(shoulder,.091*build,.086,.094,shirt,7,4);
    tube(shoulder,cuff,.094*build,.086*build,shirt,9);
@@ -1725,5 +2021,138 @@ function setupGraphics(){try{renderer3D=create3D();}catch(e){console.warn(e);ren
 function chooseGraphics(mode){graphicsMode=mode==='3d'&&renderer3D?'3d':'2d';if(renderer3D)renderer3D.cv.style.display=graphicsMode==='3d'?'block':'none';}
 
 
-let stick=$('stick'),knob=$('knob'),pointer=null;function steer(e){let r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2),d=Math.max(1,Math.hypot(x,y));joy.x=x/d;joy.y=y/d;knob.style.transform=`translate(${joy.x*r.width*.27}px,${joy.y*r.height*.27}px)`;}stick.onpointerdown=e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);steer(e);};stick.onpointermove=e=>{if(e.pointerId===pointer)steer(e);};function clearStick(e){if(e.pointerId===pointer){pointer=null;joy={x:0,y:0};knob.style.transform='';}}stick.onpointerup=clearStick;stick.onpointercancel=clearStick;stick.onlostpointercapture=clearStick;document.querySelectorAll('[data-act]').forEach(btn=>{btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);let a=btn.dataset.act;if(a==='sprint')sprint=true;else if(a==='shot')toggleShot(true);else act(a);};btn.onpointerup=()=>{if(btn.dataset.act==='sprint')sprint=false;if(btn.dataset.act==='shot')toggleShot(false);};btn.onpointercancel=btn.onlostpointercapture=()=>{if(btn.dataset.act==='sprint')sprint=false;if(btn.dataset.act==='shot')toggleShot(false,false);};});window.addEventListener('keydown',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=true;if(e.repeat)return;const cmd=e.key.toLowerCase();if(cmd==='x')act('pass');if(cmd==='z')toggleShot(true);if(cmd==='c')act('acro');if(cmd==='v')act('lift');if(cmd==='b')act('switch');if(cmd==='f')act('slide');if(e.key==='Escape')backGame();});window.addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false;if(e.key.toLowerCase()==='z')toggleShot(false);});document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();resetTime();});window.addEventListener('pagehide',pauseGame);setupGraphics();loadPreferences();menu();requestAnimationFrame(frame);
+// One owner per action. An unrelated release, cancel or second finger cannot
+// clear a control that another finger (or the keyboard) is still holding.
+const stick=$('stick'),knob=$('knob'),pad=$('pad');
+const held=new Map(),buttons=Array.from(document.querySelectorAll('[data-act]'));
+let stickCentre=null;
+function controlsLive(){return state==='play'&&!paused&&match.goalSide==null;}
+function clearHolds(){
+ held.clear();stickCentre=null;
+ for(const btn of buttons)btn.classList.remove('touching');
+ stick.style.transform='';knob.style.transform='';
+}
+function steer(x,y){
+ if(!stickCentre)return;
+ const dx=(x-stickCentre.x)/stickCentre.r,dy=(y-stickCentre.y)/stickCentre.r;
+ const d=Math.max(1,Math.hypot(dx,dy));
+ joy={x:dx/d,y:dy/d};
+ knob.style.transform='translate('+(joy.x*stickCentre.r*.57)+'px,'+(joy.y*stickCentre.r*.57)+'px)';
+ if(shotHold)shotAim(shotHold);
+}
+function startStick(x,y,mobile){
+ const rect=stick.getBoundingClientRect(),r=rect.width/2;
+ const cx=rect.left+r,cy=rect.top+r;
+ if(mobile){
+   const box=pad.getBoundingClientRect();
+   const ox=clamp(x,box.left+r*.65,box.right-r*.55);
+   const oy=clamp(y,box.top+r*.5,box.bottom-r*.55);
+   stick.style.transform='translate('+(ox-cx)+'px,'+(oy-cy)+'px)';
+   stickCentre={x:ox,y:oy,r};
+ }else stickCentre={x:cx,y:cy,r};
+ steer(x,y);
+}
+function pressAction(a,id,btn){
+ if(!controlsLive()||held.has(a))return false;
+ const toggle=controlPrefs.tap||id==='accessible';
+ const entry={id,btn,toggle};
+ held.set(a,entry);
+ if(btn)btn.classList.add('touching');
+ if(a==='sprint')sprint=toggle?!sprint:true;
+ else if(a==='shot'){
+   if(pressing&&toggle)pressing=false;
+   else toggleShot(true);
+ }else act(a);
+ return true;
+}
+function releaseInput(id,cancelled){
+ for(const [a,entry] of held){
+   if(entry.id!==id)continue;
+   held.delete(a);
+   if(entry.btn)entry.btn.classList.remove('touching');
+   if(a==='stick'){
+     stickCentre=null;joy={x:0,y:0};knob.style.transform='';stick.style.transform='';
+   }else if(a==='sprint'){
+     if(cancelled||!entry.toggle)sprint=false;
+   }else if(a==='shot'){
+     if(cancelled)toggleShot(false,false);
+     else if(shotHold){
+       if(entry.toggle)shotHold.at=Math.min(shotHold.at,clock-.34);
+       toggleShot(false);
+     }else if(!entry.toggle)pressing=false;
+   }
+ }
+}
+function beginTouch(node,id,x,y){
+ if(!controlsLive())return;
+ if(node===stick||node===pad){
+   if(held.has('stick'))return;
+   held.set('stick',{id});startStick(x,y,node===pad);
+ }else pressAction(node.dataset.act,id,node);
+}
+function moveTouch(id,x,y){
+ const owner=held.get('stick');
+ if(owner&&owner.id===id)steer(x,y);
+}
+function bindControls(){
+ const nodes=[pad,stick,...buttons];
+ if(window.PointerEvent||!('ontouchstart' in window)){
+   for(const node of nodes)node.onpointerdown=e=>{
+     if(e.button!==0)return;
+     e.preventDefault();
+     beginTouch(node,e.pointerId,e.clientX,e.clientY);
+     // Window handlers also handle a WebView rejecting capture on a rapid tap.
+     try{node.setPointerCapture(e.pointerId);}catch(_){}
+   };
+   window.addEventListener('pointermove',e=>moveTouch(e.pointerId,e.clientX,e.clientY));
+   window.addEventListener('pointerup',e=>releaseInput(e.pointerId,false));
+   window.addEventListener('pointercancel',e=>releaseInput(e.pointerId,true));
+   for(const node of nodes)node.onlostpointercapture=e=>releaseInput(e.pointerId,true);
+ }else{
+   // Older Android WebViews without Pointer Events still support multiple touches.
+   for(const node of nodes)node.ontouchstart=e=>{
+     e.preventDefault();
+     for(const t of Array.from(e.changedTouches))beginTouch(node,t.identifier,t.clientX,t.clientY);
+   };
+   window.addEventListener('touchmove',e=>{
+     for(const t of Array.from(e.changedTouches))moveTouch(t.identifier,t.clientX,t.clientY);
+   });
+   for(const name of ['touchend','touchcancel'])window.addEventListener(name,e=>{
+     for(const t of Array.from(e.changedTouches))releaseInput(t.identifier,name==='touchcancel');
+   });
+ }
+ for(const btn of buttons){
+   // Native Enter, Space, switch access and screen readers activate click with no pointer.
+   btn.onclick=e=>{
+     if(e.detail!==0)return;
+     if(pressAction(btn.dataset.act,'accessible',btn))releaseInput('accessible',false);
+   };
+ }
+}
+const keyAction={x:'pass',z:'shot',c:'acro',v:'lift',b:'switch',f:'slide',Shift:'sprint'};
+const gameKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
+window.addEventListener('keydown',e=>{
+ const key=gameKey(e);
+ if(key==='Escape'){if(!e.repeat)backGame();return;}
+ if(!controlsLive()||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(keyAction[key]){
+   e.preventDefault();
+   if(!e.repeat)pressAction(keyAction[key],'key:'+key);
+ }else if(['w','a','s','d','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(key)){
+   e.preventDefault();keys[key]=true;
+ }
+});
+window.addEventListener('keyup',e=>{
+ const key=gameKey(e);keys[key]=false;releaseInput('key:'+key,false);
+});
+function suspendGame(){
+ if(state==='play'&&!paused)pauseGame();
+ else if(state==='pen')saveCup();
+ resetTime();
+}
+window.addEventListener('blur',suspendGame);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendGame();else resetTime();});
+window.addEventListener('pagehide',suspendGame);
+bindControls();setupGraphics();loadPreferences();menu();requestAnimationFrame(frame);
+
 </script></body></html>
