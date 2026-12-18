@@ -196,3 +196,84 @@ scenario('Las selecciones de uniforme parecido se distinguen en la cancha', `
   start(teams[0],teams[6],'AZULES');assert.notEqual(awayKit(match),teams[6].color);
   start(teams[0],teams[1],'CLÁSICO');assert.equal(awayKit(match),teams[1].color);
 `);
+
+scenario('La barrida automática toca primero el balón y conserva la posesión al levantarse', `
+  const {p,b}=kickoff(),q=match.players[8];
+  Object.assign(q,{x:p.x+53,y:p.y,vx:-80,vy:0});
+  Object.assign(b,{x:q.x-12,y:q.y,owner:q,last:1});
+  act('slide');
+  assert.equal(p.slide.x,1);assert.equal(p.slide.y,0);
+  ticks(9);
+  assert(p.slide.hit);assert.equal(b.owner,p);assert.equal(b.last,0);
+  assert.equal(p.card,0);assert(!match.restart);assert(sandDust.length);
+  assert.equal(slidePose(p),1);assert.equal(p.energy,82);
+  act('shot');act('pass');act('slide');
+  assert.equal(b.owner,p);assert.equal(p.energy,82);
+  ticks(29);assert(!p.slide);assert.equal(slidePose(p),0);assert.equal(b.owner,p);
+`);
+
+scenario('Se mantienen la dirección elegida y el tiempo de recuperación de la barrida', `
+  const {p,b}=kickoff(),x=p.x,y=p.y;
+  Object.assign(b,{owner:null,x:p.x+170,y:p.y+45,lock:2});
+  joy.y=-.5;act('slide');joy.y=1;
+  ticks(10);assert.equal(p.x,x);assert(p.y<y-25);assert.equal(p.slide.y,-1);
+  assert(!b.owner);joy.y=0;ticks(28);
+  assert(!p.slide);assert(p.y>y-50);
+  const before=p.energy;act('slide');assert(!p.slide);assert.equal(p.energy,before);
+  ticks(63);const recovered=p.energy;
+  act('slide');assert(p.slide);assert.equal(p.energy,recovered-18);
+`);
+
+scenario('La barrida respeta posesión, portero, energía, saques y pausa', `
+  const {p,b,g}=kickoff();
+  for(const owner of [p,match.players[2],g]){
+    b.owner=owner;act('slide');assert(!p.slide);assert.equal(p.energy,100);
+  }
+  b.owner=null;p.energy=17;act('slide');assert(!p.slide);assert.equal(p.energy,17);
+  p.energy=100;match.stoppage=.1;act('slide');assert(!p.slide);
+  restartOut(1,CX,T);match.stoppage=0;act('slide');assert(!p.slide);
+  match.restart=null;b.owner=null;pauseGame();act('slide');assert(!p.slide);
+  assert.equal(p.energy,100);
+`);
+
+scenario('Una barrida no intercepta un balón alto ni deja al jugador fuera de la cancha', `
+  const {p,b}=kickoff();
+  p.y=T+12;Object.assign(b,{owner:null,x:p.x,y:T+7,z:55,vz:60,lock:0});
+  act('slide');ticks(14);assert(p.slide&&!p.slide.hit);assert(!b.owner);assert(p.y>=T+5);
+`);
+
+scenario('Llegar primero al rival es falta y entrar por detrás puede causar doble amarilla', `
+  for(const [vx,previous,expected] of [[0,0,0],[85,0,1],[85,1,2]]){
+    const {p,b}=kickoff(),q=match.players[8];
+    p.card=previous;
+    Object.assign(q,{x:p.x+14,y:p.y,vx,vy:0});
+    Object.assign(b,{x:q.x+11,y:q.y,owner:q,last:1});
+    act('slide');ticks(1);
+    assert(!p.slide);assert.equal(match.restart.type,'LIBRE');assert.equal(b.owner,q);
+    assert.equal(p.card,expected);assert.equal(!!p.off,expected===2);
+    if(p.off)assert.notEqual(active,p.i);
+  }
+`);
+
+scenario('El Mundial guarda una barrida en curso y un suplente entra de pie con su propio aspecto', `
+  beginNewCup();nextCup();match.stoppage=0;
+  const p=match.players[active],before=lookFor(p,match.a);
+  Object.assign(match.ball,{owner:null,x:p.x+150,y:p.y,lock:1});
+  act('slide');ticks(6);
+  const pose=slidePose(p),ready=p.slideReady;
+  pauseGame();frame(0);frame(4000);assert.equal(slidePose(p),pose);
+  menu();continueCup();const restored=match.players[active];
+  assert(paused);assert.equal(slidePose(restored),pose);assert.equal(restored.slideReady,ready);
+  resume();ticks(2);assert(restored.slide);assert(restored.x>p.x);
+  pauseGame();substitute(restored.i);assert(!restored.slide);assert.equal(restored.slideReady,0);
+  assert.notEqual(lookFor(restored,match.a).hairKind,before.hairKind);
+  assert.deepEqual(lookFor({i:1,number:before.number},match.a),before);
+`);
+
+scenario('El pie intercepta también el balón que está a menos de un paso', `
+  const {p,b}=kickoff(),rival=match.players[8];
+  Object.assign(rival,{x:p.x+14,y:p.y});
+  Object.assign(b,{owner:rival,x:p.x+2,y:p.y,last:1});
+  act('slide');ticks(1);
+  assert.equal(b.owner,p);assert(!match.restart);
+`);
